@@ -164,3 +164,22 @@ def test_truncated_reply_is_not_shown(monkeypatch):
         explain(
             "test", "deepseek/deepseek-v4.1-flash-1214", "Прибыль?", {"finance": {}}
         )
+
+
+@pytest.mark.django_db
+def test_question_month_overrides_selected_period(client, monkeypatch):
+    from ledger.models import Dataset
+
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    call_command("seed_demo")
+    query = {"dataset": Dataset.objects.get(code="tz").pk,
+             "start": "2026-12-01", "end": "2026-12-07"}
+    answers = []
+    for question in ("Какая прибыль за декабрь?", "Какая прибыль за ноябрь 2025?"):
+        answers.append(client.post("/api/assistant/ask", {**query, "question": question},
+                                   content_type="application/json").json()["answer"])
+    assert "01.12.2026–31.12.2026" in answers[0]
+    assert "01.11.2025–30.11.2025" in answers[1]
+    assert "1 610 ₽" in answers[0]
+    assert "Прибыль 0 ₽" in answers[1]
+    assert all("копе" not in answer for answer in answers)

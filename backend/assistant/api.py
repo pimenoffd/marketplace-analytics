@@ -1,4 +1,6 @@
 import os
+import re
+from calendar import monthrange
 from datetime import date
 
 import httpx
@@ -57,6 +59,13 @@ def facts_text(data, question):
 
 
 def respond(filters, question, brief=False):
+    months = ("январ", "феврал", "март", "апрел", "мая", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр")
+    matches = [i for i, name in enumerate(months, 1) if name in question.lower()]
+    if not brief and len(matches) == 1:
+        year_match = re.search(r"\b(19\d{2}|20\d{2}|21\d{2}|2200)\b", question)
+        year = int(year_match.group()) if year_match else filters["end"].year
+        month = matches[0]
+        filters = {**filters, "start": date(year, month, 1), "end": date(year, month, monthrange(year, month)[1])}
     data = report(**filters)
     key, model = os.getenv("OPENROUTER_API_KEY"), os.getenv("OPENROUTER_MODEL")
     cache_key = "brief:" + ":".join(
@@ -70,6 +79,8 @@ def respond(filters, question, brief=False):
         "sources": [r["id"] for r in data["sales"]],
         "reason": "Локальный расчёт без языковой модели",
     }
+    if not brief and len(matches) == 1:
+        result["answer"] = f"Период: {filters['start']:%d.%m.%Y}–{filters['end']:%d.%m.%Y}. " + result["answer"]
     text = question.lower()
     stock = any(word in text for word in ("остат", "запас", "склад"))
     if stock:
@@ -83,7 +94,7 @@ def respond(filters, question, brief=False):
             i["detail"] for i in data["insights"] if i["tone"] in ("warn", "bad")
         ]
         result["answer"] += " " + " ".join(warnings[:2])
-    if key and model:
+    if key and model and (brief or not matches):
         facts = {
             "finance": {"current": data["totals"], "previous": data["previous"]},
             "products": data["by_product"],
