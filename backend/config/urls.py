@@ -9,6 +9,8 @@ from analytics.api import router as reports
 from assistant.api import router as assistant
 from ledger.api import router as ledger
 
+from .demo_auth import DemoLoginView, DemoLogoutView, session_check, session_info
+
 api = NinjaAPI(title="Marketplace Analytics")
 api.add_router("", ledger)
 api.add_router("/reports", reports)
@@ -35,6 +37,10 @@ def ready(request):
 
 
 urlpatterns = [
+    path("login/", DemoLoginView.as_view(), name="login"),
+    path("logout/", DemoLogoutView.as_view(), name="logout"),
+    path("_demo/session", session_check),
+    path("api/session", session_info),
     path("health/live", lambda request: JsonResponse({"live": True})),
     path("health/ready", ready),
     path("api/", api.urls),

@@ -220,8 +220,25 @@ const sections = [
   ["Остатки", Boxes],
   ["ИИ-аналитик", Sparkles],
 ] as const;
+function csrfToken() {
+  const prefix = "csrftoken=";
+  return document.cookie
+    .split("; ")
+    .find((cookie) => cookie.startsWith(prefix))
+    ?.slice(prefix.length);
+}
 async function request(url: string, options?: RequestInit) {
-  const r = await fetch(url, options);
+  const headers = new Headers(options?.headers);
+  const method = (options?.method || "GET").toUpperCase();
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const token = csrfToken();
+    if (token) headers.set("X-CSRFToken", token);
+  }
+  const r = await fetch(url, { ...options, headers });
+  if (r.status === 401) {
+    window.location.assign("/login/");
+    throw new Error("Требуется вход");
+  }
   const data = await r.json();
   if (!r.ok)
     throw new Error(
@@ -289,6 +306,12 @@ function Chart({ data }: { data: Report["daily"] }) {
   return <div ref={el} className="chart" />;
 }
 function App() {
+  const [session, setSession] = useState<{ enabled: boolean; username?: string }>({
+    enabled: false,
+  });
+  useEffect(() => {
+    request("/api/session").then(setSession).catch(() => {});
+  }, []);
   const [section, setSection] = useState("Обзор"),
     [dataset, setDataset] = useState("1"),
     [start, setStart] = useState("2026-12-01"),
@@ -522,10 +545,21 @@ function App() {
             <span className="status">
               <i /> Данные обновлены
             </span>
-            <div className="avatar">М</div>
+            <div className="avatar">{session.username?.[0]?.toUpperCase() || "М"}</div>
             <span className="profile">
-              Менеджер<small>Администратор</small>
+              {session.username || "Менеджер"}
+              {!session.enabled && <small>Администратор</small>}
             </span>
+            {session.enabled && (
+              <form action="/logout/" method="post">
+                <input
+                  type="hidden"
+                  name="csrfmiddlewaretoken"
+                  value={csrfToken() || ""}
+                />
+                <button className="logout" type="submit">Выйти</button>
+              </form>
+            )}
           </div>
         </header>
         <div className="content">

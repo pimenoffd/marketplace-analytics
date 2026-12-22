@@ -39,7 +39,11 @@ done
 docker compose -f compose.demo.yaml up -d --wait
 ```
 
-Веб-порт демо доступен на loopback. Перед открытием ссылки настройте HTTPS и аутентификацию для всего сайта, включая API и документацию, на внешнем прокси. Nginx демо закрывает Django Admin, а API принимает запросы на запись с HTTPS-origin домена демо. Для платного OpenRouter используйте отдельный ключ с лимитом расходов. После изменения ключа пересоздайте API командой `docker compose -f compose.demo.yaml up -d --wait api`.
+Веб-порт демо доступен на loopback. Внешний прокси должен завершать HTTPS и передавать имя домена. Страница входа использует сессии Django. Nginx проверяет сессию перед выдачей интерфейса и закрывает Django Admin. API и его документация требуют сессию, а запись ещё и CSRF-токен и HTTPS-origin домена демо.
+
+Доступ выдаётся через заранее созданные учётные записи Django. Чтобы создать обычного пользователя, откройте `docker compose -f compose.demo.yaml exec api python manage.py shell` и вызовите `get_user_model().objects.create_user(username="owner", password=getpass())` после импортов `from django.contrib.auth import get_user_model` и `from getpass import getpass`. Публичной регистрации нет.
+
+Для платного OpenRouter используйте отдельный ключ с лимитом расходов. После изменения ключа пересоздайте API командой `docker compose -f compose.demo.yaml up -d --wait api`.
 
 1. Ограничить доступ по пользователям и кабинетам, настроить TLS, постоянный секрет Django, защищённые cookies и мониторинг ошибок. Проверить серверные настройки через `python manage.py check --deploy`. Локальный HTTP-профиль не предназначен для внешнего доступа.
 2. Сверять продажи с выплатами и удержаниями. Так собственник увидит, какая часть расчётной прибыли ещё не поступила на счёт.

@@ -973,3 +973,15 @@ footer span {
 .unit-note {
   margin-bottom: 0;
 }
+
+.logout {
+  border: 0;
+  background: transparent;
+  color: #7d8792;
+  cursor: pointer;
+  font: inherit;
+  padding: 8px;
+}
+.logout:hover {
+  color: #d66b30;
+}
