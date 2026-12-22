@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: market
+      POSTGRES_USER: market
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "market"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  api:
+    image: ${API_IMAGE:-market-pulse-api:demo}
+    restart: unless-stopped
+    command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py seed_demo && python manage.py collectstatic --noinput && exec gunicorn config.wsgi:application --preload --bind 0.0.0.0:8000 --workers 1 --threads 4 --access-logfile -"]
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}
+      DEMO_HOST: ${DEMO_HOST:?Set DEMO_HOST}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+    volumes:
+      - static:/app/backend/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+  web:
+    image: ${WEB_IMAGE:-market-pulse-web:demo}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    volumes:
+      - ./nginx/demo.conf:/etc/nginx/conf.d/default.conf:ro
+      - static:/static:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+volumes:
+  data:
+  static:

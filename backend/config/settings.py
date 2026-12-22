@@ -5,6 +5,13 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parents[1]
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or secrets.token_urlsafe(64)
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
+DEMO_HOST = os.getenv("DEMO_HOST")
+if DEMO_HOST:
+    ALLOWED_HOSTS = [DEMO_HOST, "localhost", "127.0.0.1"]
+    CSRF_TRUSTED_ORIGINS = [f"https://{DEMO_HOST}"]
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 ROOT_URLCONF = "config.urls"
 INSTALLED_APPS = [
     "django.contrib.admin",
